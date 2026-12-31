@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connais-tu vraiment le mec capable que je suis ?</title>
+<meta name="claude:search" content="Quiz de personnalité en 15 questions sur Ilian. On choisit une réponse parmi quatre à son rythme et on obtient un score à la fin. Jeu à choix multiple pour tester ses amis.">
+<style>
+body{margin:0;min-height:100vh;background:#1f1147;color:#fff;font-family:system-ui,sans-serif;display:flex;justify-content:center}
+main{width:100%;max-width:640px;padding:20px 16px 40px;box-sizing:border-box}
+h1{font-size:2rem;line-height:1.15;margin:8vh 0 12px}
+h2{font-size:1.45rem;line-height:1.3;margin:22px 0 18px;text-align:center}
+p{line-height:1.5}
+button{font:inherit;font-weight:700;border:0;border-radius:12px;cursor:pointer}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.go{background:#ffd23f;color:#1f1147;padding:16px;width:100%;font-size:1.1rem;margin-top:16px}
+[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<section id="start">
+<h1>Connais-tu vraiment le mec capable que je suis ?</h1>
+<p>15 questions sur Ilian. Une seule bonne réponse par question, prends le temps que tu veux.</p>
+<button class="go" id="begin">Commencer</button>
+</section>
+
+<style>
+.top{display:flex;justify-content:space-between;font-weight:700}
+#answers{display:grid;gap:10px;grid-template-columns:1fr 1fr}
+#answers button{min-height:96px;padding:12px;color:#fff;font-size:1.05rem}
+#answers button:nth-child(1){background:#b4236b}
+#answers button:nth-child(2){background:#1c64c9}
+#answers button:nth-child(3){background:#8a5a00}
+#answers button:nth-child(4){background:#0f7a63}
+#answers button:disabled{cursor:default;opacity:.35}
+#answers button.good{opacity:1;outline:4px solid #fff}
+#answers button.bad{opacity:1;text-decoration:line-through}
+#msg{text-align:center;font-weight:700;min-height:1.6em;margin:14px 0 0}
+</style>
+<section id="game" hidden>
+<div class="top"><span id="num"></span><span id="score"></span></div>
+<h2 id="question"></h2>
+<div id="answers"></div>
+<p id="msg" aria-live="polite"></p>
+<button class="go" id="next" hidden>Question suivante</button>
+</section>
+
+<style>
+#end{text-align:center}
+#total{font-size:3.5rem;font-weight:800;color:#ffd23f;margin:8px 0}
+.ghost{background:transparent;color:#fff;border:2px solid #fff;padding:14px;width:100%;margin-top:10px}
+</style>
+<section id="end" hidden>
+<h1>C'est fini !</h1>
+<div id="total"></div>
+<p id="verdict"></p>
+<button class="go" id="copy">Copier mon score</button>
+<button class="ghost" id="again">Rejouer</button>
+<p id="copied" aria-live="polite"></p>
+</section>
+</main>
+<script>
+const Q = [{"q": "Quel trait de caractère me décrit le mieux ?", "r": ["Calme et posé", "Drôle", "Ambitieux", "Sociable"], "ok": 1}, {"q": "Dans un groupe, je suis plutôt qui ?", "r": ["Celui qui écoute", "Celui qui organise", "Celui qui met l'ambiance", "Le discret"], "ok": 2}, {"q": "Avec des inconnus, qu'est-ce que je fais ?", "r": ["J'observe d'abord", "Je vais vers eux", "Je suis timide au début", "Je reste méfiant"], "ok": 0}, {"q": "Quelle est ma plus grosse qualité ?", "r": ["La générosité", "La détermination", "La loyauté", "L'honnêteté"], "ok": 2}, {"q": "Et mon plus gros défaut ?", "r": ["Têtu", "Impatient", "Flemmard", "Toujours en retard"], "ok": 0}, {"q": "Face à un problème, comment je réagis ?", "r": ["Je fonce direct", "Je réfléchis longtemps", "Je demande de l'aide", "Je reste calme"], "ok": 3}, {"q": "Quand on n'est pas d'accord avec moi, je fais quoi ?", "r": ["Je débats jusqu'au bout", "Je laisse tomber", "J'écoute et je réfléchis", "Je m'énerve"], "ok": 2}, {"q": "Qu'est-ce qui m'énerve le plus ?", "r": ["Les gens en retard", "L'hypocrisie", "Le mensonge", "Attendre"], "ok": 1}, {"q": "Quand quelque chose m'énerve vraiment, je fais quoi ?", "r": ["Je me tais", "Je dis les choses cash", "Je vais prendre l'air", "J'explose"], "ok": 2}, {"q": "Quand un ami ne va pas bien, je fais quoi ?", "r": ["Je le fais rire", "Je l'écoute", "Je cherche une solution", "Je le sors de chez lui"], "ok": 0}, {"q": "Pour prendre une décision, je suis plutôt comment ?", "r": ["Je suis mon instinct", "Je demande des avis", "J'hésite longtemps", "Je pèse le pour et le contre"], "ok": 3}, {"q": "Qu'est-ce qui compte le plus pour moi ?", "r": ["La famille", "Les amis", "La réussite", "La liberté"], "ok": 3}, {"q": "Qu'est-ce qui me motive le plus ?", "r": ["Rendre mes proches fiers", "Me prouver des choses", "L'argent", "Vivre des expériences"], "ok": 1}, {"q": "Où est-ce que je rêve de partir ?", "r": ["États-Unis", "Dubaï", "Japon", "Bali"], "ok": 2}, {"q": "Quel est mon plus grand rêve ?", "r": ["Devenir riche", "Voyager partout", "Monter mon entreprise", "Fonder une famille"], "ok": 1}];
+const $ = id => document.getElementById(id);
+let st = {screen:"start", i:0, good:0, choice:null};
+
+function show(screen){ st.screen = screen; for (const s of ["start","game","end"]) $(s).hidden = s !== screen; }
+
+function ask(){
+  show("game");
+  const q = Q[st.i];
+  $("num").textContent = "Question " + (st.i + 1) + " / " + Q.length;
+  $("score").textContent = "Score : " + st.good;
+  $("question").textContent = q.q;
+  $("msg").textContent = "";
+  $("next").hidden = true;
+  $("answers").replaceChildren(...q.r.map((r, k) => {
+    const b = document.createElement("button");
+    b.textContent = r;
+    b.onclick = () => answer(k);
+    return b;
+  }));
+  if (st.choice !== null) reveal();
+}
+
+function answer(k){
+  if (st.choice !== null) return;
+  st.choice = k;
+  if (k === Q[st.i].ok) st.good++;
+  reveal();
+}
+
+function reveal(){
+  const q = Q[st.i];
+  [...$("answers").children].forEach((b, k) => {
+    b.disabled = true;
+    if (k === q.ok) b.className = "good";
+    else if (k === st.choice) b.className = "bad";
+  });
+  $("score").textContent = "Score : " + st.good;
+  $("msg").textContent = st.choice === q.ok ? "Bien vu !" :
+    "Raté ! " + "La réponse : " + q.r[q.ok];
+  $("next").textContent = st.i === Q.length - 1 ? "Voir mon score" : "Question suivante";
+  $("next").hidden = false;
+}
+
+function finish(){
+  show("end");
+  $("total").textContent = st.good + " / " + Q.length;
+  $("verdict").textContent = st.good >= 13 ? "Tu me connais par cœur." :
+    st.good >= 9 ? "Tu me connais bien." :
+    st.good >= 5 ? "Tu me connais un peu, il faut qu'on se voie plus." :
+    "On a des choses à se raconter !";
+}
+
+function restart(){ st = {screen:"game", i:0, good:0, choice:null}; $("copied").textContent = ""; ask(); }
+
+$("begin").onclick = restart;
+$("again").onclick = restart;
+$("next").onclick = () => {
+  if (st.i === Q.length - 1) return finish();
+  st.i++; st.choice = null; ask();
+};
+$("copy").onclick = async () => {
+  const text = "J'ai eu " + st.good + "/" + Q.length + " à ton quiz « Connais-tu vraiment le mec capable que je suis ? »";
+  try { await navigator.clipboard.writeText(text); $("copied").textContent = "Score copié, envoie-le à Ilian."; }
+  catch { $("copied").textContent = text; }
+};
+
+function boot(saved){
+  if (saved && saved.screen) st = saved;
+  if (st.screen === "game") ask(); else if (st.screen === "end") finish();
+}
+window.claude?.hot?.snapshot(() => st);
+window.claude?.hot?.ready ? window.claude.hot.ready(boot) : boot(window.claude?.hot?.data);
+</script>
+</body>
+</html>
